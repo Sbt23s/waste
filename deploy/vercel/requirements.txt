@@ -1,0 +1,10 @@
+fastapi
+python-multipart
+sqlalchemy
+psycopg2-binary
+cryptography
+pyjwt
+openpyxl
+reportlab
+opencv-python-headless
+numpy

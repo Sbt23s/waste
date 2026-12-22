@@ -296,17 +296,23 @@ def ensure_columns(eng):
 def _make():
     # Set DATABASE_URL like: mysql+pymysql://root:PASSWORD@localhost:3306/waste_ai
     url = os.getenv("DATABASE_URL", "mysql+pymysql://root:@localhost:3306/waste_ai")
+    if url.startswith(("postgres://", "postgresql://")):  # Neon / any Postgres: use the psycopg2 driver
+        url = "postgresql+psycopg2://" + url.split("://", 1)[1]
     try:
         if url.startswith("mysql"):
             base, dbname = url.rsplit("/", 1)
             tmp = create_engine(base + "/", isolation_level="AUTOCOMMIT")
             with tmp.connect() as c:
                 c.execute(text(f"CREATE DATABASE IF NOT EXISTS `{dbname}` CHARACTER SET utf8mb4"))
-        eng = create_engine(url, pool_pre_ping=True, **({"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}))
+        kw = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
+        if os.getenv("VERCEL"):  # serverless: no long-lived pool (Neon closes idle connections)
+            from sqlalchemy.pool import NullPool
+            kw["poolclass"] = NullPool
+        eng = create_engine(url, pool_pre_ping=True, **kw)
         eng.connect().close()
         print("[db] connected:", eng.dialect.name)
     except Exception as e:
-        print("[db] MySQL unavailable (", str(e)[:120], ") -> falling back to SQLite. Set DATABASE_URL.")
+        print("[db] database unavailable (", str(e)[:120], ") -> falling back to SQLite. Set DATABASE_URL.")
         eng = create_engine("sqlite:///" + os.path.join(DATA_DIR, "waste.db"), connect_args={"check_same_thread": False})
     Base.metadata.create_all(eng)
     ensure_columns(eng)

@@ -6,6 +6,10 @@ from richclass import enrich
 from config import ROOT, MODELS_DIR as MODELS
 
 
+class MLUnavailable(RuntimeError):
+    """Raised when the AI engine (ultralytics/torch) is not installed, e.g. on a serverless deployment."""
+
+
 class WasteDetector:
     """YOLO detector (boxes) + optional YOLO-cls classifier trained on Kaggle (crop refinement)."""
 
@@ -35,7 +39,10 @@ class WasteDetector:
     def _load(self):
         if self.loaded:
             return
-        from ultralytics import YOLO
+        try:
+            from ultralytics import YOLO
+        except ImportError:
+            raise MLUnavailable("The AI detection engine is not installed on this deployment.")
         self.det = YOLO(self.det_path if self.custom_det else os.path.join(os.path.dirname(os.path.abspath(__file__)), "yolov8n.pt"))
         self.cls = YOLO(self.cls_path) if self.has_cls else None
         self.loaded = True

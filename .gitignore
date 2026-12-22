@@ -11,3 +11,8 @@ frontend/dist/
 !models/*.pt
 *.db
 *.log
+deploy/vercel/out/
+.vercel/
+.env.local
+.vercel_keep/
+backend/users*

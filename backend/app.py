@@ -19,6 +19,18 @@ DATA = DATA_DIR
 os.makedirs(DATA, exist_ok=True)
 
 app = FastAPI(title="Smart Waste AI")
+
+
+from detector import MLUnavailable
+from fastapi.responses import JSONResponse
+
+
+@app.exception_handler(MLUnavailable)
+async def _ml_unavailable(request, exc):
+    return JSONResponse({"detail": "Detection is not available on this online demo (the AI engine needs a bigger server). "
+                                   "Run the app on your own computer or a VM for image / video / camera detection."}, status_code=503)
+
+
 auth.seed()
 import settings_api, models_api, dataset_api, training_api, tracking_api, history_api, ops_api, iot_api, admin_api, branding_api, account_api, scans_api
 settings_api.seed_categories()
@@ -360,6 +372,7 @@ def edit_user(uid: int, e: UserEdit, me_=Depends(auth.need("users.manage"))):
 
 
 FRONT = os.path.join(ROOT, "frontend", "dist")
-if not os.path.isdir(FRONT):
-    os.makedirs(FRONT, exist_ok=True)
-app.mount("/", StaticFiles(directory=FRONT, html=True), name="front")
+if not os.getenv("VERCEL"):  # on Vercel the static site is served by the platform, not by this function
+    if not os.path.isdir(FRONT):
+        os.makedirs(FRONT, exist_ok=True)
+    app.mount("/", StaticFiles(directory=FRONT, html=True), name="front")

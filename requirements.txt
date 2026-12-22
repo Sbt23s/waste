@@ -12,3 +12,4 @@ pyjwt
 openpyxl
 reportlab
 psutil
+psycopg2-binary
