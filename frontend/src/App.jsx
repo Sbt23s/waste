@@ -103,7 +103,7 @@ function Login({ onAuth }) {
       } catch (x) { setErr(x.message) } finally { setBusy(false) }
       return
     }
-    try { const r = await api('/auth/' + mode, { method: 'POST', headers: JSONH, body: JSON.stringify(f) }); localStorage.setItem('token', r.token); onAuth(r.user) }
+    try { const r = await api('/auth/' + mode, { method: 'POST', headers: JSONH, body: JSON.stringify(f) }); sessionStorage.setItem('token', r.token); onAuth(r.user) }
     catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
   const set = k => e => setF({ ...f, [k]: e.target.value })
@@ -185,6 +185,6 @@ export default function App() {
     {pages.map(([t], i) => <button key={t} className={'nav' + (i === p ? ' on' : '')} onClick={() => setP(i)}>{t}</button>)}
     <div style={{ marginTop: 24, padding: '0 10px 14px', fontSize: 12, color: 'var(--mut)' }}>
       <b style={{ color: 'var(--ink)' }}>{me.name}</b><br />{me.role_label}<br />
-      <a href="#" onClick={e => { e.preventDefault(); localStorage.removeItem('token'); setMe(null) }}>Sign out</a></div></aside>
+      <a href="#" onClick={e => { e.preventDefault(); sessionStorage.removeItem('token'); setMe(null) }}>Sign out</a></div></aside>
     <main>{Page ? <Page me={me} /> : <p>No access.</p>}</main></div>)
 }

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react'
+try { localStorage.removeItem('token') } catch (e) {} // old builds kept the login forever; now it ends with the tab
 
-export const tok = () => localStorage.getItem('token') || ''
+export const tok = () => sessionStorage.getItem('token') || ''
 export const api = async (u, o = {}) => {
   const r = await fetch('/api' + u, { ...o, headers: { ...(o.headers || {}), Authorization: 'Bearer ' + tok() } })
-  if (r.status === 401 && !u.startsWith('/auth/')) { localStorage.removeItem('token'); location.reload() }
+  if (r.status === 401 && !u.startsWith('/auth/')) { sessionStorage.removeItem('token'); location.reload() }
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : j.detail ? JSON.stringify(j.detail) : 'Request failed')
   return j

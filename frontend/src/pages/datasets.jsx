@@ -44,7 +44,7 @@ function Detail({ d, reload, onDelete }) {
         <button className="btn" disabled={busy} onClick={() => act('split', { val_ratio: ratio }, () => 'Split created')}>Split train / val</button></div></>}
     {msg && <p className="sub">{msg}</p>}
     {cls && imgs && <><h4>Label / review: {cls} ({imgs.total})</h4>
-      <div className="thumbs">{imgs.files.map(f => <img key={f} loading="lazy" className={pick.includes(f) ? 'sel' : ''} src={`/api/datasets/${d.id}/image${'?cls=' + encodeURIComponent(cls) + '&name=' + f + '&token=' + localStorage.getItem('token')}`} onClick={() => setPick(p => p.includes(f) ? p.filter(x => x !== f) : [...p, f])} />)}</div>
+      <div className="thumbs">{imgs.files.map(f => <img key={f} loading="lazy" className={pick.includes(f) ? 'sel' : ''} src={`/api/datasets/${d.id}/image${'?cls=' + encodeURIComponent(cls) + '&name=' + f + '&token=' + sessionStorage.getItem('token')}`} onClick={() => setPick(p => p.includes(f) ? p.filter(x => x !== f) : [...p, f])} />)}</div>
       {!d.readonly && pick.length > 0 && <div className="row" style={{ marginTop: 8 }}>{pick.length} selected → <input style={{ maxWidth: 140 }} placeholder="move to class" value={to} onChange={e => setTo(e.target.value)} />
         <button className="btn" disabled={!to} onClick={() => act('relabel', { cls, files: pick, to }, r => `Moved ${r.changed}`)}>Relabel</button>
         <button className="btn red" onClick={() => confirm('Delete selected images?') && act('relabel', { cls, files: pick, to: null }, r => `Deleted ${r.changed}`)}>Delete</button></div>}</>}
