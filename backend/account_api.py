@@ -64,6 +64,39 @@ def change_password(b: PwChange, request: Request, u=Depends(auth.current_user))
     return {"ok": True}
 
 
+class EmailChange(BaseModel):
+    password: str
+    email: str
+
+
+@router.post("/auth/email")
+def change_email(b: EmailChange, request: Request, u=Depends(auth.current_user)):
+    """Change your own sign-in e-mail (needs the current password). The old address is told about it when SMTP is set up."""
+    new = check_email(b.email)
+    ip = request.client and request.client.host
+    throttle_check("email:" + str(u["id"]))
+    with Session() as db:
+        x = db.get(User, u["id"])
+        if not auth.check_pw(b.password, x.password):
+            throttle_fail("email:" + str(u["id"]))
+            auth.audit("auth.email_failed", u, ip=ip)
+            raise HTTPException(400, "Your password is not correct")
+        old = x.email
+        if new == old:
+            raise HTTPException(400, "That is already your e-mail")
+        if db.query(User).filter(User.email == new).first():
+            raise HTTPException(400, "That e-mail is already used by another account")
+        x.email = new; db.commit()
+    auth.audit("auth.email_changed", u, new, f"was {old}", ip=ip)
+    try:
+        import mailer_api
+        if mailer_api.configured():
+            mailer_api.send_mail(old, "Your Smart Waste AI sign-in e-mail was changed", f"Your sign-in e-mail was changed from {old} to {new}. If this was not you, contact the administrator.")
+    except Exception as e:
+        print("[mail] notice failed:", e)
+    return {"ok": True, "email": new}
+
+
 class NewUser(BaseModel):
     name: str
     email: str
