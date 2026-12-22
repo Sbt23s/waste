@@ -1,0 +1,58 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { api, send, BIO, DRY, Tag, Msg } from '../api.jsx'
+import { BrandingCard } from './branding.jsx'
+
+const EMPTY = { name: '', keywords: '', group: DRY, material: '', tip: '', recyclable: true, hazardous: false, active: true, position: 0 }
+
+export function SettingsPage() {
+  const [s, setS] = useState(null), [cats, setCats] = useState([]), [edit, setEdit] = useState(null), [err, setErr] = useState(''), [ok, setOk] = useState('')
+  const [lbl, setLbl] = useState(''), [res, setRes] = useState(null)
+  const formRef = useRef(null)
+  useEffect(() => { if (edit && formRef.current) formRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, [edit])
+  const load = () => { api('/settings').then(setS); api('/categories').then(setCats) }
+  useEffect(load, [])
+  const saveSettings = async () => { setErr(''); try { setS(await send('/settings', 'PUT', s)); setOk('Saved - applied to the running detector'); setTimeout(() => setOk(''), 2500) } catch (e) { setErr(e.message) } }
+  const saveCat = async () => {
+    setErr('')
+    try { await send(edit.id ? '/categories/' + edit.id : '/categories', edit.id ? 'PUT' : 'POST', edit); setEdit(null); load() } catch (e) { setErr(e.message) }
+  }
+  const test = async () => setRes(await api('/categories/test?label=' + encodeURIComponent(lbl)))
+  if (!s) return <p>Loading…</p>
+  const num = k => e => setS({ ...s, [k]: e.target.value })
+  return (<>
+    <h1>Settings & Categories</h1><p className="sub">Editable waste rules and detector thresholds. Changes apply immediately, no restart.</p>
+    <BrandingCard />
+    <div className="card"><h3 style={{ marginTop: 0 }}>App settings</h3>
+      <div className="grid g4">
+        <div><label className="sub">App name</label><input value={s.app_name} onChange={num('app_name')} /></div>
+        <div><label className="sub">Detection confidence (0.01–0.99)</label><input type="number" step="0.05" value={s.confidence} onChange={num('confidence')} /></div>
+        <div><label className="sub">'Unknown' below confidence</label><input type="number" step="0.05" value={s.unknown_below} onChange={num('unknown_below')} /></div>
+        <div><label className="sub">Default location</label><input value={s.default_location} onChange={num('default_location')} /></div>
+        <div><label className="sub">Bin alert at fill %</label><input type="number" value={s.bin_alert_pct} onChange={num('bin_alert_pct')} /></div>
+        <div><label className="sub">Self-registration on the login page</label><select value={s.allow_registration ? 'on' : 'off'} onChange={e => setS({ ...s, allow_registration: e.target.value === 'on' })}><option value="on">Allowed</option><option value="off">Turned off (admin creates users)</option></select></div>
+        <div><label className="sub">Show admin login hint on sign-in page</label><select value={s.show_demo_login ? 'on' : 'off'} onChange={e => setS({ ...s, show_demo_login: e.target.value === 'on' })}><option value="on">Yes (only while the default password is unchanged)</option><option value="off">Never</option></select></div>
+      </div>
+      <div className="row" style={{ marginTop: 12 }}><button className="btn" onClick={saveSettings}>Save settings</button><span style={{ color: '#16a34a' }}>{ok}</span></div><Msg e={err} /></div>
+    <div className="card" style={{ marginTop: 16 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}><h3 style={{ margin: 0 }}>Waste categories / rules</h3>
+        <div className="row"><button className="btn" onClick={() => setEdit({ ...EMPTY })}>+ Add category</button>
+          <button className="btn ghost" onClick={async () => { if (confirm('Reset all categories to the built-in defaults?')) setCats(await send('/categories/reset', 'POST')) }}>Reset to defaults</button></div></div>
+      <p className="sub">A detected model label is matched against these keywords (first matching rule wins, lower position first) to decide group, material and disposal tip.</p>
+      <div className="row" style={{ marginBottom: 12 }}><input style={{ maxWidth: 260 }} placeholder="Test a model label, e.g. water bottle" value={lbl} onChange={e => setLbl(e.target.value)} onKeyDown={e => e.key === 'Enter' && test()} />
+        <button className="btn ghost" onClick={test}>Test</button>{res && <span>{res.group ? <><Tag g={res.group} /> {res.material}</> : 'no rule matches (ignored)'}</span>}</div>
+      <table><thead><tr><th>#</th><th>Name</th><th>Material</th><th>Group</th><th>Keywords</th><th>Recyclable</th><th>Hazardous</th><th>Active</th><th /></tr></thead>
+        <tbody>{cats.map(c => <tr key={c.id} style={{ opacity: c.active ? 1 : 0.5 }}><td>{c.position}</td><td>{c.name}</td><td>{c.material}</td><td><Tag g={c.group} /></td>
+          <td style={{ maxWidth: 280, fontSize: 12 }}>{c.keywords}</td><td>{c.recyclable ? '♻' : '—'}</td><td>{c.hazardous ? '⚠' : '—'}</td><td>{c.active ? '✓' : '—'}</td>
+          <td><button className="btn ghost" onClick={() => setEdit(c)}>Edit</button> <button className="btn ghost" onClick={async () => { if (confirm('Delete ' + c.name + '?')) { await api('/categories/' + c.id, { method: 'DELETE' }); load() } }}>✕</button></td></tr>)}</tbody></table></div>
+    {edit && <div ref={formRef} className="card" style={{ marginTop: 16, borderColor: '#16a34a', boxShadow: '0 0 0 3px #16a34a33' }}><h3 style={{ marginTop: 0 }}>{edit.id ? 'Edit' : 'New'} category</h3>
+      <div className="grid g2">
+        <div><label className="sub">Name</label><input value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></div>
+        <div><label className="sub">Material (plastic, metal, …)</label><input value={edit.material} onChange={e => setEdit({ ...edit, material: e.target.value })} /></div>
+        <div><label className="sub">Group</label><select value={edit.group} onChange={e => setEdit({ ...edit, group: e.target.value })}><option>{BIO}</option><option>{DRY}</option></select></div>
+        <div><label className="sub">Position (order)</label><input type="number" value={edit.position} onChange={e => setEdit({ ...edit, position: +e.target.value })} /></div></div>
+      <p><label className="sub">Keywords (comma separated)</label><input value={edit.keywords} onChange={e => setEdit({ ...edit, keywords: e.target.value })} /></p>
+      <p><label className="sub">Disposal tip</label><input value={edit.tip} onChange={e => setEdit({ ...edit, tip: e.target.value })} /></p>
+      <div className="row">{['recyclable', 'hazardous', 'active'].map(k => <label key={k}><input type="checkbox" style={{ width: 'auto' }} checked={edit[k]} onChange={e => setEdit({ ...edit, [k]: e.target.checked })} /> {k}</label>)}
+        <button className="btn" onClick={saveCat}>Save</button><button className="btn ghost" onClick={() => setEdit(null)}>Cancel</button></div><Msg e={err} /></div>}
+  </>)
+}

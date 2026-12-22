@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+python-multipart
+ultralytics
+opencv-python
+numpy
+kagglehub
+sqlalchemy
+pymysql
+cryptography
+pyjwt
+openpyxl
+reportlab
+psutil

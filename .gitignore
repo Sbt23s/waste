@@ -1,0 +1,13 @@
+.env
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+data/
+runs/
+.playwright-mcp/
+frontend/dist/
+*.pt
+!models/*.pt
+*.db
+*.log
