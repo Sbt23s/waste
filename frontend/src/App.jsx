@@ -176,15 +176,21 @@ const PAGES = [['Dashboard', Dashboard, 'dashboard.view'], ['Image', ImagePage, 
   ['Audit Log', AuditPage, 'audit.view'], ['My Account', AccountPage, 'dashboard.view']]
 
 export default function App() {
-  const [me, setMe] = useState(undefined), [p, setP] = useState(0)
+  const [me, setMe] = useState(undefined), [p, setP] = useState(0), [ask, setAsk] = useState(false)
   useEffect(() => { api('/auth/me').then(setMe).catch(() => setMe(null)) }, [])
   if (me === undefined) return <p style={{ padding: 30 }}>Loading…</p>
   if (!me) return <Login onAuth={setMe} />
   const pages = PAGES.filter(x => me.permissions.includes(x[2])), Page = (pages[p] || pages[0] || [])[1]
   return (<div className="app"><aside><div className="logo">♻ Smart Waste AI</div>
     {pages.map(([t], i) => <button key={t} className={'nav' + (i === p ? ' on' : '')} onClick={() => setP(i)}>{t}</button>)}
-    <div style={{ marginTop: 24, padding: '0 10px 14px', fontSize: 12, color: 'var(--mut)' }}>
-      <b style={{ color: 'var(--ink)' }}>{me.name}</b><br />{me.role_label}<br />
-      <a href="#" onClick={e => { e.preventDefault(); sessionStorage.removeItem('token'); setMe(null) }}>Sign out</a></div></aside>
+    <div className="usercard">
+      <div className="uc-row"><span className="avatar">{(me.name || me.email || '?').trim().charAt(0).toUpperCase()}</span>
+        <div className="uc-txt"><b title={me.name}>{me.name}</b><span title={me.email}>{me.email}</span></div></div>
+      <div className="uc-foot"><span className="rolepill">{me.role_label}</span>
+        <button type="button" className="signout" onClick={() => setAsk(true)}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" /></svg> Sign out</button></div></div></aside>
+    {ask && <div className="modal-bg" onClick={() => setAsk(false)}><div className="modal" role="dialog" aria-modal="true" onClick={e => e.stopPropagation()}>
+      <div className="modal-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" /></svg></div><h3>Sign out?</h3><p className="sub">You will need to sign in again to continue as <b>{me.name}</b>.</p>
+      <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost" autoFocus onClick={() => setAsk(false)}>Stay signed in</button>
+        <button className="btn red" onClick={() => { sessionStorage.removeItem('token'); setAsk(false); setMe(null) }}>Sign out</button></div></div></div>}
     <main>{Page ? <Page me={me} /> : <p>No access.</p>}</main></div>)
 }

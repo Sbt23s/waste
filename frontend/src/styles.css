@@ -68,3 +68,26 @@ aside{overflow-y:auto}
 .demo-box>div:first-child{display:flex;flex-direction:column;margin-bottom:8px}.demo-box>div:first-child span{font-size:12px;color:#8a6500}
 .demo-box .cred{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid #f3e7b0}.demo-box .cred span{font-size:12px;color:var(--mut)}
 .demo-box code{background:#fff;border:1px solid #eadf9a;border-radius:6px;padding:3px 8px;font-size:13px}.demo-box .btn{width:100%;margin-top:10px}
+
+/* sidebar user card + sign-out dialog + account page */
+aside{display:flex;flex-direction:column}
+.usercard{margin-top:auto;position:sticky;bottom:-22px;background:#fff;padding:14px 4px 6px;border-top:1px solid var(--line)}
+.uc-row{display:flex;align-items:center;gap:10px;min-width:0}
+.avatar{flex:none;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#16a34a,#0f7a37);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px;box-shadow:0 2px 6px #16a34a40}
+.avatar.lg{width:64px;height:64px;font-size:26px}
+.uc-txt{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.uc-txt b{font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-txt span{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.rolepill{font-size:11px;font-weight:600;color:var(--gd);background:#e8f6ed;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.signout{border:1px solid var(--line);background:#fff;color:#b91c1c;border-radius:9px;padding:6px 11px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+.signout:hover{background:#fef2f2;border-color:#fecaca}
+.modal-bg{position:fixed;inset:0;background:#0f1d1799;backdrop-filter:blur(3px);display:grid;place-items:center;z-index:50;animation:fadein .15s}
+.modal{background:#fff;border-radius:18px;padding:28px 30px;width:min(380px,92vw);text-align:center;box-shadow:0 24px 60px #0003;animation:pop .18s}
+.modal h3{margin:8px 0 4px;font-size:20px}.modal .sub{margin:0 0 20px}
+.modal-ic{width:54px;height:54px;border-radius:50%;background:#fef2f2;color:#dc2626;display:grid;place-items:center;margin:0 auto;font-size:24px}
+@keyframes fadein{from{opacity:0}}@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.acct-head{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.acct-head h3{margin:0 0 2px;font-size:20px}.acct-head .sub{margin:0}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;padding:14px 0;border-top:1px solid var(--line);font-size:14px}.kv span{color:var(--mut)}
+.signout{display:inline-flex;align-items:center;gap:6px}
