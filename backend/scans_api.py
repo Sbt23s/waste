@@ -3,7 +3,8 @@ import os, json
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 import auth
-from config import DATA_DIR
+from config import DATA_DIR, ON_VERCEL
+from sqlalchemy.orm import defer
 from db import Session, ScanRecord
 
 router = APIRouter(prefix="/api/scans", tags=["scans"])
@@ -22,7 +23,8 @@ def save_scan(u, filename, annotated_jpeg, dets, summary, ms, source="image"):
         bio = sum(1 for d in dets if d["group"] == BIO)
         with Session() as db:
             r = ScanRecord(user_id=u["id"], user=u["name"], filename=(filename or "image")[:255], source=source, total=len(dets), bio=bio,
-                           dry=len(dets) - bio, ms=int(ms or 0), result=json.dumps({"detections": dets, "summary": summary}))
+                           dry=len(dets) - bio, ms=int(ms or 0), result=json.dumps({"detections": dets, "summary": summary}),
+                           image_data=annotated_jpeg if ON_VERCEL else None)
             db.add(r); db.commit(); sid = r.id
         with open(img_path(sid), "wb") as f:
             f.write(annotated_jpeg)
@@ -40,7 +42,7 @@ def _labels(r):
 
 def _row(r):
     return {"items": _labels(r), "id": r.id, "created": r.created.isoformat(timespec="seconds"), "user": r.user, "filename": r.filename, "source": r.source,
-            "total": r.total, "bio": r.bio, "dry": r.dry, "ms": r.ms, "has_image": os.path.isfile(img_path(r.id))}
+            "total": r.total, "bio": r.bio, "dry": r.dry, "ms": r.ms, "has_image": ON_VERCEL or os.path.isfile(img_path(r.id))}
 
 
 def _can_see_all(u):
@@ -50,7 +52,7 @@ def _can_see_all(u):
 @router.get("")
 def list_scans(limit: int = 100, source: str = "image", u=Depends(auth.need("detect.use"))):
     with Session() as db:
-        q = db.query(ScanRecord).filter(ScanRecord.source == source)
+        q = db.query(ScanRecord).options(defer(ScanRecord.image_data)).filter(ScanRecord.source == source)
         if not _can_see_all(u):
             q = q.filter(ScanRecord.user_id == u["id"])
         return [_row(r) for r in q.order_by(ScanRecord.id.desc()).limit(max(1, min(limit, 500)))]
@@ -75,7 +77,10 @@ def one_scan(sid: int, u=Depends(auth.need("detect.use"))):
 @router.get("/{sid}/image")
 def scan_image(sid: int, u=Depends(auth.current_user)):
     with Session() as db:
-        _get(db, sid, u)
+        r = _get(db, sid, u)
+        if r.image_data:
+            from fastapi.responses import Response
+            return Response(bytes(r.image_data), media_type="image/jpeg")
     if not os.path.isfile(img_path(sid)):
         raise HTTPException(404, "Image file missing")
     return FileResponse(img_path(sid), media_type="image/jpeg")

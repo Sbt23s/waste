@@ -16,3 +16,4 @@ deploy/vercel/out/
 .env.local
 .vercel_keep/
 backend/users*
+*.onnx

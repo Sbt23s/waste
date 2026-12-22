@@ -26,8 +26,10 @@ class WasteDetector:
     def refresh_paths(self):
         self.det_path = os.path.join(MODELS, "waste_det.pt")
         self.cls_path = os.path.join(MODELS, "waste_cls.pt")
+        self.cls_onnx = os.path.join(MODELS, "waste_cls.onnx")
+        self.det_onnx = os.path.join(MODELS, "yolov8n.onnx")
         self.custom_det = os.path.exists(self.det_path)
-        self.has_cls = os.path.exists(self.cls_path)
+        self.has_cls = os.path.exists(self.cls_path) or os.path.exists(self.cls_onnx)
 
     def reload(self):
         """Drop loaded models; they are re-read from models/ on next use (used after activate / rollback)."""
@@ -41,10 +43,19 @@ class WasteDetector:
             return
         try:
             from ultralytics import YOLO
-        except ImportError:
-            raise MLUnavailable("The AI detection engine is not installed on this deployment.")
+        except ImportError:  # serverless host without torch: use the ONNX models if they are bundled
+            try:
+                from onnx_engine import OnnxDet, OnnxCls
+            except ImportError:
+                raise MLUnavailable("The AI detection engine is not installed on this deployment.")
+            if not os.path.exists(self.det_onnx):
+                raise MLUnavailable("No ONNX detector bundled.")
+            self.det = OnnxDet(self.det_onnx)
+            self.cls = OnnxCls(self.cls_onnx) if os.path.exists(self.cls_onnx) else None
+            self.loaded = True
+            return
         self.det = YOLO(self.det_path if self.custom_det else os.path.join(os.path.dirname(os.path.abspath(__file__)), "yolov8n.pt"))
-        self.cls = YOLO(self.cls_path) if self.has_cls else None
+        self.cls = YOLO(self.cls_path) if os.path.exists(self.cls_path) else None
         self.loaded = True
 
     def info(self):

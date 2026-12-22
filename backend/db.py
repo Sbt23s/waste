@@ -1,6 +1,6 @@
 import os
 from datetime import datetime
-from sqlalchemy import create_engine, text, inspect, Column, Integer, String, Float, DateTime, ForeignKey, Boolean, Text
+from sqlalchemy import create_engine, text, inspect, Column, Integer, String, Float, DateTime, ForeignKey, Boolean, Text, LargeBinary
 from sqlalchemy.orm import declarative_base, sessionmaker
 from config import ROOT, DATA_DIR
 
@@ -276,6 +276,7 @@ class ScanRecord(Base):
     dry = Column(Integer, default=0)
     ms = Column(Integer, default=0)
     result = Column(Text, nullable=True)  # JSON: detections (with thumbs) + summary
+    image_data = Column(LargeBinary, nullable=True)  # annotated JPEG kept in the DB on serverless hosts (no disk)
 
 
 def ensure_columns(eng):

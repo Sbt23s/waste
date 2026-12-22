@@ -11,6 +11,9 @@ shutil.copytree(os.path.join(root, "backend"), os.path.join(out, "backend"), ign
 shutil.copy(os.path.join(here, "api_index.py"), os.path.join(out, "api", "index.py"))
 for f in ("requirements.txt", "vercel.json"):
     shutil.copy(os.path.join(here, f), os.path.join(out, f))
+md = os.path.join(out, "models"); os.makedirs(md)
+for f in ("yolov8n.onnx", "waste_cls.onnx"):  # light ONNX copies of the detector / classifier (export: see README "Online demo")
+    shutil.copy(os.path.join(root, "models", f), os.path.join(md, f))
 fe = os.path.join(root, "frontend")
 subprocess.check_call("npm run build", cwd=fe, shell=True)
 shutil.copytree(os.path.join(fe, "dist"), os.path.join(out, "public"))

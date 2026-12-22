@@ -43,13 +43,21 @@ export function ImagePage() {
   useEffect(() => { loadHist() }, [])
   const view = async id => { setErr(''); try { const d = await api('/scans/' + id); d.annotated += T(); setR(d); setViewing(id); window.scrollTo({ top: 0, behavior: 'smooth' }) } catch (e) { setErr(e.message) } }
   const del = async id => { if (!confirm('Delete this scan from history?')) return; await api('/scans/' + id, { method: 'DELETE' }); if (viewing === id) again(); loadHist() }
-  const go = async f => {
-    if (!f) return
+  const shrink = f => new Promise(res => {  // big photos are scaled down in the browser: faster upload, and hosts limit request size (~4.5 MB)
+    if (f.size < 1.5 * 1024 * 1024) return res(f)
+    const im = new Image(); im.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k)
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => res(b ? new File([b], f.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : f), 'image/jpeg', 0.85) }
+    im.onerror = () => res(f); im.src = URL.createObjectURL(f) })
+  const go = async f0 => {
+    if (!f0) return
+    const f = f0
     setErr('')
     if (!f.type.startsWith('image/')) { setErr('That is not an image. Please choose a JPG, PNG or WEBP photo.'); return }
     if (f.size > 25 * 1024 * 1024) { setErr('That photo is larger than 25 MB. Please choose a smaller one.'); return }
     setPrev(URL.createObjectURL(f)); setR(null); setBusy(true)
-    const fd = new FormData(); fd.append('file', f)
+    const small = await shrink(f)
+    const fd = new FormData(); fd.append('file', small)
     try { setR(await api('/detect/image', { method: 'POST', body: fd })); setViewing(null); loadHist() } catch (e) { setErr(e.message); setPrev(null) }
     setBusy(false)
   }
