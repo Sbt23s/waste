@@ -6,13 +6,14 @@ import cv2, numpy as np
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Query
 from fastapi.responses import Response
 import auth
-from config import DATA_DIR
+from config import DATA_DIR, ON_VERCEL
 from db import Session, TrackRun, Camera
 from detector import draw
 from state import detector
 import settings_api, models_api
 
 router = APIRouter(prefix="/api", tags=["tracking"])
+MIN_TRACK_CONF = 0.5  # weak boxes flicker and would be counted as extra items
 runs = {}  # id -> live state (frame jpeg, stop flag)
 _lock = threading.Lock()
 
@@ -33,8 +34,6 @@ class Tracker:
         pairs = []
         for tid, t in self.tracks.items():
             for i, d in enumerate(dets):
-                if d["material"] != t["material"]:
-                    continue
                 s = iou(t["box"], d["box"])
                 if s < 0.15:  # fall back to centre distance (fast movers on a belt)
                     cx, cy = (d["box"][0] + d["box"][2]) / 2, (d["box"][1] + d["box"][3]) / 2
@@ -51,14 +50,14 @@ class Tracker:
             t, d = self.tracks[tid], dets[i]
             t["prev"] = t["c"]
             t["box"], t["c"], t["age"] = d["box"], ((d["box"][0] + d["box"][2]) / 2, (d["box"][1] + d["box"][3]) / 2), 0
+            t["hits"] += 1; self._vote(t, d)
             d["track_id"] = tid
         new_ids = set()
         for i, d in enumerate(dets):
             if i in used_d:
-                self.tracks[d["track_id"]]["det"] = d
                 continue
             c = ((d["box"][0] + d["box"][2]) / 2, (d["box"][1] + d["box"][3]) / 2)
-            self.tracks[self.next_id] = {"box": d["box"], "c": c, "prev": c, "age": 0, "material": d["material"], "counted": False, "det": d}
+            self.tracks[self.next_id] = {"box": d["box"], "c": c, "prev": c, "age": 0, "material": d["material"], "counted": False, "det": d, "hits": 1, "votes": {d["material"]: (d["confidence"], d)}}
             d["track_id"] = self.next_id; new_ids.add(self.next_id); self.next_id += 1
         for tid in list(self.tracks):
             if tid not in used_t and tid not in new_ids:
@@ -67,12 +66,20 @@ class Tracker:
                     del self.tracks[tid]
         return dets
 
+    @staticmethod
+    def _vote(t, d):
+        """Keep the label that has the most total confidence over the track's life (a flickering label must not split one item in two)."""
+        c, best = t["votes"].get(d["material"], (0.0, d))
+        t["votes"][d["material"]] = (c + d["confidence"], d if d["confidence"] >= best["confidence"] else best)
+        m = max(t["votes"], key=lambda k: t["votes"][k][0])
+        t["material"], t["det"] = m, t["votes"][m][1]
+
     def crossed(self, line, axis):
         """Newly counted tracks whose centre crossed the line since last frame. axis 'y' = horizontal line."""
         k = 1 if axis == "y" else 0
         out = []
         for tid, t in self.tracks.items():
-            if t["counted"] or t["age"] > 0:
+            if t["counted"] or t["age"] > 0 or t["hits"] < 2:  # seen in >=2 frames: ignores one-frame false boxes
                 continue
             if (t["prev"][k] - line) * (t["c"][k] - line) < 0:
                 t["counted"] = True
@@ -88,7 +95,7 @@ def _save(rid, **kw):
         db.commit()
 
 
-def process(rid, frames, line_pos, axis, user, location, step=2, total=None):
+def process_iter(rid, frames, line_pos, axis, user, location, step=2, total=None):
     """frames: iterator of BGR images. Counts every object once when it crosses the line."""
     st = runs[rid]
     tr = Tracker()
@@ -104,7 +111,7 @@ def process(rid, frames, line_pos, axis, user, location, step=2, total=None):
             h, w = frame.shape[:2]
             line = (h if axis == "y" else w) * line_pos
             t0 = time.time()
-            dets = tr.update(detector.detect(frame, deep=False))
+            dets = tr.update([d for d in detector.detect(frame, deep=False) if d["confidence"] >= MIN_TRACK_CONF])
             models_api.log_inference("tracking", len(dets), (time.time() - t0) * 1000, user)
             crossed = tr.crossed(line, axis)
             if crossed:
@@ -114,6 +121,8 @@ def process(rid, frames, line_pos, axis, user, location, step=2, total=None):
                     counts["groups"][d["group"]] = counts["groups"].get(d["group"], 0) + 1
                     counts["materials"][d["material"]] = counts["materials"].get(d["material"], 0) + 1
                     n_total += 1; rows.append(d)
+                    st.setdefault("items", []).append({"n": n_total, "track": tid, "label": d["label"], "material": d["material"], "group": d["group"],
+                                                      "confidence": round(d["confidence"], 2), "at": datetime.now().strftime("%H:%M:%S")})
                 record_rows("tracking", rows, user, location, rid)
             img = draw(frame.copy(), dets)
             p1, p2 = ((0, int(line)), (w, int(line))) if axis == "y" else ((int(line), 0), (int(line), h))
@@ -126,11 +135,38 @@ def process(rid, frames, line_pos, axis, user, location, step=2, total=None):
                 st["progress"] = round(100 * i / total, 1)
             if i % 20 == 0:
                 _save(rid, counts=json.dumps(counts), total=n_total, progress=st.get("progress", 0))
+            yield
         status = "stopped" if st["stop"] else "done"
     except Exception as e:
         status = "failed"; st["error"] = str(e)[:200]
     st["status"] = status
     _save(rid, status=status, counts=json.dumps(counts), total=n_total, progress=100 if status == "done" else st.get("progress", 0))
+
+
+def process(*a, **k):
+    for _ in process_iter(*a, **k):
+        pass
+
+
+def start(rid, frames, *a):
+    """Local/server: a background thread. Serverless (threads are frozen between requests): the status polls drive the work."""
+    if ON_VERCEL:
+        runs[rid]["gen"] = process_iter(rid, frames, *a)
+    else:
+        threading.Thread(target=process, args=(rid, frames, *a), daemon=True).start()
+
+
+def _pump(rid, budget=7.0):
+    st = runs.get(rid)
+    if not st or "gen" not in st or st["status"] != "running":
+        return
+    with _lock:
+        t0 = time.time()
+        try:
+            while time.time() - t0 < budget:
+                next(st["gen"])
+        except StopIteration:
+            st.pop("gen", None)
 
 
 def _new_run(name, line_pos, user):
@@ -171,7 +207,7 @@ async def track_video(file: UploadFile = File(...), line: float = Form(0.5), axi
         while ch := await file.read(1 << 20):
             f.write(ch)
     cap = cv2.VideoCapture(path); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or None; cap.release()
-    threading.Thread(target=process, args=(rid, _video_frames(path), line, axis, u, location or settings_api.get_setting("default_location"), 2, n), daemon=True).start()
+    start(rid, _video_frames(path), line, axis, u, location or settings_api.get_setting("default_location"), 2, n)
     return {"id": rid}
 
 
@@ -194,14 +230,15 @@ def track_camera(camera_id: int, line: float = 0.5, axis: str = "y", u=Depends(a
                 yield f
         finally:
             cap.release()
-    threading.Thread(target=process, args=(rid, frames(), line, axis, u, settings_api.get_setting("default_location"), 3), daemon=True).start()
+    start(rid, frames(), line, axis, u, settings_api.get_setting("default_location"), 3)
     return {"id": rid}
 
 
 def _state(rid):
+    _pump(rid)
     st = runs.get(rid)
     if st:
-        return {"id": rid, "status": st["status"], "progress": st["progress"], "counts": st["counts"], "total": st["total"], "error": st.get("error")}
+        return {"id": rid, "status": st["status"], "progress": st["progress"], "counts": st["counts"], "total": st["total"], "error": st.get("error"), "items": st.get("items", [])[-100:]}
     with Session() as db:
         r = db.get(TrackRun, rid)
     if not r:

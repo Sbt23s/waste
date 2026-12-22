@@ -136,16 +136,14 @@ async def detect_image(file: UploadFile = File(...), location: str = Query(None)
 
 
 @app.post("/api/detect/frame")  # live browser webcam: send JPEG, get boxes (drawn client-side)
-async def detect_frame(file: UploadFile = File(...), location: str = Query(None), u=Depends(auth.need("detect.use"))):
+async def detect_frame(file: UploadFile = File(...), location: str = Query(None), save: int = Query(0), u=Depends(auth.need("detect.use"))):
     img = decode(await file.read())
     dets, ms = run_detect(img, "webcam", u, location, mode="live")
-    fresh = [d for d in dets if any(d is n for n in getattr(run_detect, "new", []))]
-    if fresh:  # a new item appeared: keep the frame + close-ups in the Live Camera table
-        if max(img.shape[:2]) > MAX_SIDE:
-            pass
-        out = [{**d, "id": i, "thumb": thumb(img, d["box"])} for i, d in enumerate(fresh, 1)]
-        scans_api.save_scan(u, "Live camera", jpeg(draw(img.copy(), fresh), 85), out, summarize(fresh), ms, source="live")
-    return {"detections": dets, "ms": ms, "summary": summarize(dets), "width": img.shape[1], "height": img.shape[0]}
+    saved = None
+    if save and dets:  # only when the user pressed "Save": keep the frame + close-ups in the Live Camera table
+        out = [{**d, "id": i, "thumb": thumb(img, d["box"])} for i, d in enumerate(dets, 1)]
+        saved = scans_api.save_scan(u, "Live camera", jpeg(draw(img.copy(), dets), 85), out, summarize(dets), ms, source="live")
+    return {"detections": dets, "ms": ms, "summary": summarize(dets), "width": img.shape[1], "height": img.shape[0], "saved": saved}
 
 
 # ---------- video upload (annotated stream) ----------

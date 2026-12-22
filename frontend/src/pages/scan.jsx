@@ -106,7 +106,7 @@ export function Webcam() {
   const v = useRef(), c = useRef(), [on, setOn] = useState(false), [items, setItems] = useState([]), [info, setInfo] = useState(null), [err, setErr] = useState(''), [peak, setPeak] = useState({}), [snap, setSnap] = useState(null), run = useRef(false), [hist, setHist] = useState([]), [open, setOpen] = useState(null)
   const loadHist = () => api('/scans?source=live&limit=100').then(setHist).catch(() => {})
   useEffect(() => { loadHist() }, [])
-  useEffect(() => { if (!on) return; const t = setInterval(loadHist, 3000); return () => clearInterval(t) }, [on])
+  const saveNext = useRef(false)
   const openRow = async id => { try { const d = await api('/scans/' + id); d.annotated += T(); setOpen(d) } catch (e) { setErr(e.message) } }
   const delRow = async id => { await api('/scans/' + id, { method: 'DELETE' }); if (open?.id === id) setOpen(null); loadHist() }
   const insecure = !window.isSecureContext
@@ -131,7 +131,9 @@ export function Webcam() {
       const blob = await new Promise(r => tmp.toBlob(r, 'image/jpeg', 0.75))
       const fd = new FormData(); fd.append('file', blob, 'f.jpg')
       try {
-        const r = await api('/detect/frame', { method: 'POST', body: fd }); fails = 0; setErr(''); setInfo({ ms: r.ms })
+        const sv = saveNext.current && 1; saveNext.current = false
+        const r = await api('/detect/frame' + (sv ? '?save=1' : ''), { method: 'POST', body: fd }); fails = 0; setErr(''); setInfo({ ms: r.ms })
+        if (sv) { loadHist(); if (!r.saved) setErr('Nothing to save: no waste item was in view.') }
         const cv = c.current; if (!cv) break
         cv.width = r.width; cv.height = r.height; const x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height)
         x.lineWidth = Math.max(2, r.width / 320); x.font = `bold ${Math.max(13, r.width / 55)}px sans-serif`
@@ -156,7 +158,7 @@ export function Webcam() {
     {insecure && <p className="auth-err">The camera only works on <b>http://localhost:8010</b> or over HTTPS. Open the app from the computer that runs it, or put it behind HTTPS.</p>}
     <div className="row" style={{ marginBottom: 14 }}>
       {!on ? <button className="btn" onClick={start}>▶ Start camera</button> : <button className="btn red" onClick={stop}>■ Stop</button>}
-      {on && <button className="btn ghost" disabled={!items.length} onClick={() => setSnap({ items, at: new Date().toLocaleTimeString() })}>📸 Save these results</button>}
+      {on && <button className="btn ghost" disabled={!items.length} onClick={() => { saveNext.current = true; setSnap({ items, at: new Date().toLocaleTimeString() }) }}>📸 Save these results</button>}
       {on && info && <span className="sub" style={{ margin: 0 }}>{items.length} item{items.length === 1 ? '' : 's'} now · {(info.ms / 1000).toFixed(1)}s per scan</span>}</div>
     {err && <p className="auth-err">{err}</p>}
     <div className="split">
@@ -172,12 +174,12 @@ export function Webcam() {
       <div className="row" style={{ justifyContent: 'space-between' }}><h3 style={{ margin: 0 }}>Capture #{open.id} · {open.created.replace('T', ' ')}</h3><button className="btn ghost" onClick={() => setOpen(null)}>Close</button></div>
       <div className="split" style={{ marginTop: 10 }}><div><img className="media" src={open.annotated} /></div><div><ItemCards items={open.detections} compact /></div></div></div>}
     <div className="card" style={{ marginTop: 16 }}>
-      <h3 style={{ marginTop: 0 }}>Detected so far <span className="sub" style={{ fontWeight: 400 }}>({hist.length}) · every new item the camera sees is saved here automatically</span></h3>
+      <h3 style={{ marginTop: 0 }}>Detected so far <span className="sub" style={{ fontWeight: 400 }}>({hist.length}) · press “Save these results” while the camera is on to keep a capture here</span></h3>
       {hist.length ? <table><thead><tr><th>#</th><th>Photo</th><th>Date &amp; time</th><th>What was detected</th><th>Bio</th><th>Dry</th><th /></tr></thead>
         <tbody>{hist.map(h => <tr key={h.id} style={open?.id === h.id ? { background: '#f0fdf4' } : null}><td>{h.id}</td>
           <td>{h.has_image ? <img src={'/api/scans/' + h.id + '/image' + T()} style={{ width: 64, height: 44, objectFit: 'cover', borderRadius: 6, cursor: 'pointer' }} onClick={() => openRow(h.id)} /> : '—'}</td>
           <td>{h.created.replace('T', ' ')}</td><td>{h.items}</td><td style={{ color: '#16a34a' }}>{h.bio}</td><td style={{ color: '#ea7c1c' }}>{h.dry}</td>
           <td style={{ whiteSpace: 'nowrap' }}><button className="btn" onClick={() => openRow(h.id)}>View</button> <button className="btn ghost" onClick={() => delRow(h.id)}>✕</button></td></tr>)}</tbody></table>
-        : <p className="sub" style={{ margin: 0 }}>Nothing yet. Start the camera and show a waste item; it will be listed here.</p>}
+        : <p className="sub" style={{ margin: 0 }}>Nothing saved yet. Start the camera, show a waste item and press “Save these results”.</p>}
     </div></>)
 }

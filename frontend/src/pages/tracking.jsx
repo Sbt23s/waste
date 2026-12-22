@@ -24,7 +24,9 @@ export function TrackingPage() {
       <div className="card"><h3 style={{ marginTop: 0 }}>{st.status} {Math.round(st.progress || 0)}%</h3><Bar value={st.progress || 0} />
         <div className="stat"><span>Counted</span><b>{st.total}</b></div><h4>By group</h4>
         {Object.entries(st.counts.groups || {}).map(([g, n]) => <div key={g}><Tag g={g} /> × {n}</div>)}<h4>By material</h4>
-        {Object.entries(st.counts.materials || {}).map(([m, n]) => <div key={m}>{m} × {n}</div>)}{st.error && <Msg e={st.error} />}</div></div>}
+        {Object.entries(st.counts.materials || {}).map(([m, n]) => <div key={m}>{m} × {n}</div>)}{st.error && <Msg e={st.error} />}
+        <h4>Counted items (live)</h4>{st.items?.length ? <div style={{ maxHeight: 220, overflowY: 'auto' }}><table><thead><tr><th>#</th><th>Item</th><th>Type</th><th>Sure</th><th>Time</th></tr></thead><tbody>
+          {[...st.items].reverse().map(i => <tr key={i.n}><td>{i.n}</td><td>{i.label}</td><td><Tag g={i.group} /></td><td>{Math.round(i.confidence * 100)}%</td><td>{i.at}</td></tr>)}</tbody></table></div> : <p className="sub">Nothing has crossed the red line yet.</p>}</div></div>}
     <div className="grid g2" style={{ marginTop: 16 }}>
       <div className="card"><h3 style={{ marginTop: 0 }}>Previous runs</h3><table><thead><tr><th>When</th><th>Source</th><th>Status</th><th>Total</th><th /></tr></thead><tbody>
         {runs.map(r => <tr key={r.id}><td>{r.created}</td><td>{r.name}</td><td>{r.status}</td><td>{r.total}</td><td><button className="btn ghost" onClick={() => setRid(r.id)}>View</button></td></tr>)}</tbody></table></div>
