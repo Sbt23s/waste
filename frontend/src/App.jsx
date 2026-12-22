@@ -6,6 +6,7 @@ import { DatasetsPage } from './pages/datasets.jsx'
 import { TrainingPage } from './pages/training.jsx'
 import { ModelsPage } from './pages/models.jsx'
 import { TrackingPage } from './pages/tracking.jsx'
+import { ChatPage } from './pages/chat.jsx'
 import { HistoryPage } from './pages/history.jsx'
 import { AuditPage } from './pages/admin.jsx'
 import { ImagePage, Webcam } from './pages/scan.jsx'
@@ -169,7 +170,7 @@ function Users({ me }) {
 }
 
 const PAGES = [['Dashboard', Dashboard, 'dashboard.view'], ['Image', ImagePage, 'detect.use'], ['Video', VideoPage, 'detect.use'],
-  ['Live Camera', Webcam, 'detect.use'], ['Camera Links', Cameras, 'camera.view'], ['Users & Roles', Users, 'users.manage'],
+  ['Live Camera', Webcam, 'detect.use'], ['Assistant', ChatPage, 'dashboard.view'], ['Camera Links', Cameras, 'camera.view'], ['Users & Roles', Users, 'users.manage'],
   ['Settings & Categories', SettingsPage, 'settings.manage'], ['Datasets', DatasetsPage, 'dataset.manage'],
   ['Training', TrainingPage, 'training.manage'], ['Models', ModelsPage, 'models.manage'],
   ['Tracking', TrackingPage, 'tracking.use'], ['History & Reports', HistoryPage, 'history.view'],

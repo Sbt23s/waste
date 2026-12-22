@@ -32,10 +32,10 @@ async def _ml_unavailable(request, exc):
 
 
 auth.seed()
-import settings_api, models_api, dataset_api, training_api, tracking_api, history_api, ops_api, iot_api, admin_api, branding_api, account_api, scans_api, mailer_api
+import settings_api, models_api, dataset_api, training_api, tracking_api, history_api, ops_api, iot_api, admin_api, branding_api, account_api, scans_api, mailer_api, chat_api
 settings_api.seed_categories()
 settings_api.apply_runtime()
-for _m in (settings_api, models_api, dataset_api, training_api, tracking_api, history_api, ops_api, iot_api, admin_api, branding_api, account_api, scans_api, mailer_api):
+for _m in (settings_api, models_api, dataset_api, training_api, tracking_api, history_api, ops_api, iot_api, admin_api, branding_api, account_api, scans_api, mailer_api, chat_api):
     app.include_router(_m.router)
 videos = {}  # id -> {path, summary}
 

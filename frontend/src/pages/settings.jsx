@@ -27,6 +27,24 @@ function SmtpCard() {
       <button className="btn ghost" disabled={busy || !to} onClick={test}>{busy ? 'Sending…' : 'Send test e-mail'}</button><span style={{ color: '#16a34a' }}>{ok}</span></div><Msg e={err} /></div>)
 }
 
+function GroqCard() {
+  const [c, setC] = useState(null), [key, setKey] = useState(''), [model, setModel] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false)
+  const load = () => api('/chat/config').then(r => { setC(r); setModel(r.model) }).catch(e => setErr(e.message))
+  useEffect(() => { load() }, [])
+  if (!c) return <div className="card" style={{ marginTop: 16 }}><h3 style={{ margin: 0 }}>Chatbot (Groq)</h3><Msg e={err} /></div>
+  const save = async () => { setErr(''); setOk(''); try { setC(await send('/chat/config', 'PUT', { api_key: key, model })); setKey(''); setOk('Saved') } catch (e) { setErr(e.message) } }
+  const test = async () => { setErr(''); setOk(''); setBusy(true); try { const r = await send('/chat/test', 'POST', { api_key: key, model }); setKey(''); setOk('Works: ' + r.model + ' answered in ' + r.ms + ' ms'); load() } catch (e) { setErr(e.message) } setBusy(false) }
+  const clear = async () => { if (!confirm('Remove the saved Groq key? The chatbot will use basic answers.')) return; setErr(''); try { setC(await api('/chat/config/key', { method: 'DELETE' })); setOk('Key removed') } catch (e) { setErr(e.message) } }
+  return (<div className="card" style={{ marginTop: 16 }}><h3 style={{ marginTop: 0 }}>Chatbot (Groq) <span className="sub" style={{ fontWeight: 400 }}>· powers the “Assistant” page</span></h3>
+    <p className="sub" style={{ marginTop: 0 }}>{c.configured ? <>Status: <b style={{ color: '#16a34a' }}>Smart mode on</b> (key {c.key_hint || 'saved'}{c.from_env ? ', from server environment' : ''}).</> : <>Status: <b>Basic mode</b>. The chatbot still answers waste questions from the app rules. Add a Groq key for free-form smart answers.</>}</p>
+    <div className="grid g4">
+      <div style={{ gridColumn: 'span 2' }}><label className="sub">Groq API key</label><input type="password" autoComplete="new-password" placeholder={c.configured ? 'leave empty to keep the saved key' : 'gsk_…'} value={key} onChange={e => setKey(e.target.value)} /></div>
+      <div><label className="sub">Model</label><select value={model} onChange={e => setModel(e.target.value)}>{[...new Set([...(c.models || []), model])].map(m => <option key={m} value={m}>{m}</option>)}</select></div></div>
+    <p className="sub" style={{ margin: '8px 0' }}>Create a free key at console.groq.com → API Keys. The key is stored on the server and is never shown again.</p>
+    <div className="row"><button className="btn" onClick={save}>Save</button><button className="btn ghost" disabled={busy} onClick={test}>{busy ? 'Testing…' : 'Save & test connection'}</button>
+      {c.configured && !c.from_env && <button className="btn ghost" onClick={clear}>Remove key</button>}<span style={{ color: '#16a34a' }}>{ok}</span></div><Msg e={err} /></div>)
+}
+
 export function SettingsPage() {
   const [s, setS] = useState(null), [cats, setCats] = useState([]), [edit, setEdit] = useState(null), [err, setErr] = useState(''), [ok, setOk] = useState('')
   const [lbl, setLbl] = useState(''), [res, setRes] = useState(null)
@@ -46,6 +64,7 @@ export function SettingsPage() {
     <h1>Settings & Categories</h1><p className="sub">Editable waste rules and detector thresholds. Changes apply immediately, no restart.</p>
     <BrandingCard />
     <SmtpCard />
+    <GroqCard />
     <div className="card"><h3 style={{ marginTop: 0 }}>App settings</h3>
       <div className="grid g4">
         <div><label className="sub">App name</label><input value={s.app_name} onChange={num('app_name')} /></div>
