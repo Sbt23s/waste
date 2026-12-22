@@ -27,8 +27,9 @@ class WasteDetector:
         self.det_path = os.path.join(MODELS, "waste_det.pt")
         self.cls_path = os.path.join(MODELS, "waste_cls.pt")
         self.cls_onnx = os.path.join(MODELS, "waste_cls.onnx")
-        self.det_onnx = os.path.join(MODELS, "yolov8n.onnx")
-        self.custom_det = os.path.exists(self.det_path)
+        custom_onnx = os.path.join(MODELS, "waste_det.onnx")  # a waste-trained detector exported for the online (ONNX) deployment
+        self.det_onnx = custom_onnx if os.path.exists(custom_onnx) else os.path.join(MODELS, "yolov8n.onnx")
+        self.custom_det = os.path.exists(self.det_path) or os.path.exists(custom_onnx)
         self.has_cls = os.path.exists(self.cls_path) or os.path.exists(self.cls_onnx)
 
     def reload(self):
