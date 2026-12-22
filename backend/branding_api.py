@@ -41,11 +41,11 @@ def _demo_login():
         return _demo["val"]
     val = None
     try:
-        from db import Session, User
-        with Session() as db:
-            u = db.query(User).filter(User.email == "admin@waste.ai", User.active == True).first()  # noqa: E712
-            if u and auth.check_pw("Admin@123", u.password):
-                val = {"email": "admin@waste.ai", "password": "Admin@123"}
+        from db import Session, User, Role
+        with Session() as db:  # follows the admin's e-mail if it was changed; hidden once the password is no longer the default
+            for u in db.query(User).join(Role, User.role_id == Role.id).filter(Role.name == "super_admin", User.active == True).order_by(User.id):  # noqa: E712
+                if auth.check_pw("Admin@123", u.password):
+                    val = {"email": u.email, "password": "Admin@123"}; break
     except Exception:
         val = None
     _demo.update(at=time.time(), val=val)
