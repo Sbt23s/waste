@@ -91,16 +91,23 @@ function Cameras({ me }) {
 }
 
 function Login({ onAuth }) {
-  const [mode, setMode] = useState('login'), [f, setF] = useState({ name: '', email: '', password: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [show, setShow] = useState(false)
+  const rtok = new URLSearchParams(location.search).get('reset'), [mode, setMode] = useState(rtok ? 'reset' : 'login'), [info, setInfo] = useState(''), [f, setF] = useState({ name: '', email: '', password: '' }), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [show, setShow] = useState(false)
   const [br, setBr] = useState({ app_name: 'Smart Waste AI', title: '', tagline: '', image_url: '/api/branding/image', allow_registration: true, demo_login: null })
   useEffect(() => { fetch('/api/branding').then(r => r.json()).then(setBr).catch(() => {}) }, [])
   const submit = async e => {
-    e.preventDefault(); setErr(''); setBusy(true)
+    e.preventDefault(); setErr(''); setInfo(''); setBusy(true)
+    if (mode === 'forgot' || mode === 'reset') {
+      try {
+        if (mode === 'forgot') { await api('/auth/forgot', { method: 'POST', headers: JSONH, body: JSON.stringify({ email: f.email }) }); setInfo('If that e-mail is registered, a reset link is on its way. It is valid for 30 minutes.') }
+        else { await api('/auth/reset', { method: 'POST', headers: JSONH, body: JSON.stringify({ token: rtok, password: f.password }) }); history.replaceState(null, '', '/'); setMode('login'); setF({ ...f, password: '' }); setInfo('Password changed. Sign in with your new password.') }
+      } catch (x) { setErr(x.message) } finally { setBusy(false) }
+      return
+    }
     try { const r = await api('/auth/' + mode, { method: 'POST', headers: JSONH, body: JSON.stringify(f) }); localStorage.setItem('token', r.token); onAuth(r.user) }
     catch (x) { setErr(x.message) } finally { setBusy(false) }
   }
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const login = mode === 'login'
+  const login = mode === 'login', forgot = mode === 'forgot', reset = mode === 'reset'
   return (<div className="auth">
     <section className="auth-hero" style={{ backgroundImage: `url(${br.image_url})` }}>
       <div className="auth-shade">
@@ -112,16 +119,19 @@ function Login({ onAuth }) {
     <section className="auth-side">
       <form className="auth-card" onSubmit={submit}>
         <div className="logo" style={{ padding: 0 }}>♻ {br.app_name}</div>
-        <h1 style={{ margin: '18px 0 4px' }}>{login ? 'Welcome back' : 'Create your account'}</h1>
-        <p className="sub" style={{ marginBottom: 20 }}>{login ? 'Sign in to continue to your dashboard.' : 'Register to start using the system.'}</p>
-        {!login && <p><label className="sub">Full name</label><input autoComplete="name" placeholder="Your name" value={f.name} onChange={set('name')} required /></p>}
-        <p><label className="sub">Email</label><input type="email" autoComplete="username" placeholder="you@company.com" value={f.email} onChange={set('email')} required /></p>
-        <p><label className="sub">Password</label>
+        <h1 style={{ margin: '18px 0 4px' }}>{login ? 'Welcome back' : forgot ? 'Forgot password' : reset ? 'Choose a new password' : 'Create your account'}</h1>
+        <p className="sub" style={{ marginBottom: 20 }}>{login ? 'Sign in to continue to your dashboard.' : forgot ? 'Enter your account e-mail and we will send you a reset link.' : reset ? 'At least 8 characters with a letter and a number.' : 'Register to start using the system.'}</p>
+        {mode === 'register' && <p><label className="sub">Full name</label><input autoComplete="name" placeholder="Your name" value={f.name} onChange={set('name')} required /></p>}
+        {!reset && <p><label className="sub">Email</label><input type="email" autoComplete="username" placeholder="you@company.com" value={f.email} onChange={set('email')} required /></p>}
+        {!forgot && <p><label className="sub">{reset ? 'New password' : 'Password'}</label>
           <span className="pw"><input type={show ? 'text' : 'password'} autoComplete={login ? 'current-password' : 'new-password'} placeholder="••••••••" value={f.password} onChange={set('password')} required />
-            <button type="button" className="eye" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span></p>
+            <button type="button" className="eye" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button></span></p>}
+        {login && <p className="sub" style={{ textAlign: 'right', margin: '-6px 0 12px', cursor: 'pointer', color: '#16a34a' }} onClick={() => { setMode('forgot'); setErr(''); setInfo('') }}>Forgot password?</p>}
+        {info && <p style={{ color: '#16a34a', fontSize: 13 }}>{info}</p>}
         {err && <p className="auth-err">{err}</p>}
-        <button className="btn" style={{ width: '100%', padding: '12px 18px' }} disabled={busy}>{busy ? 'Please wait…' : login ? 'Sign in' : 'Register'}</button>
-        {(br.allow_registration || !login) && <p className="sub" style={{ textAlign: 'center', margin: '16px 0 0', cursor: 'pointer' }} onClick={() => { setMode(login ? 'register' : 'login'); setErr('') }}>
+        <button className="btn" style={{ width: '100%', padding: '12px 18px' }} disabled={busy}>{busy ? 'Please wait…' : login ? 'Sign in' : forgot ? 'Send reset link' : reset ? 'Change password' : 'Register'}</button>
+        {(forgot || reset) && <p className="sub" style={{ textAlign: 'center', margin: '16px 0 0', cursor: 'pointer' }} onClick={() => { history.replaceState(null, '', '/'); setMode('login'); setErr(''); setInfo('') }}>Back to sign in</p>}
+        {!forgot && !reset && (br.allow_registration || !login) && <p className="sub" style={{ textAlign: 'center', margin: '16px 0 0', cursor: 'pointer' }} onClick={() => { setMode(login ? 'register' : 'login'); setErr('') }}>
           {login ? 'New here? Create an account' : 'Have an account? Sign in'}</p>}
       </form>
       {login && br.demo_login && <div className="demo-box">

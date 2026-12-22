@@ -4,6 +4,29 @@ import { BrandingCard } from './branding.jsx'
 
 const EMPTY = { name: '', keywords: '', group: DRY, material: '', tip: '', recyclable: true, hazardous: false, active: true, position: 0 }
 
+function SmtpCard() {
+  const [c, setC] = useState(null), [pw, setPw] = useState(''), [to, setTo] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false)
+  useEffect(() => { api('/smtp').then(setC).catch(e => setErr(e.message)) }, [])
+  if (!c) return <div className="card" style={{ marginTop: 16 }}><h3 style={{ margin: 0 }}>E-mail (SMTP)</h3><Msg e={err} /></div>
+  const set = k => e => setC({ ...c, [k]: e.target.value })
+  const body = () => ({ host: c.host, port: +c.port || 587, user: c.user, password: pw, from_addr: c.from_addr, security: c.security })
+  const save = async () => { setErr(''); setOk(''); try { setC(await send('/smtp', 'PUT', body())); setPw(''); setOk('Saved') } catch (e) { setErr(e.message) } }
+  const test = async () => { setErr(''); setOk(''); setBusy(true); try { await send('/smtp', 'PUT', body()); setPw(''); const r = await send('/smtp/test', 'POST', { to }); setOk('Test e-mail sent to ' + r.sent_to + '. Check the inbox (and spam).'); api('/smtp').then(setC) } catch (e) { setErr(e.message) } setBusy(false) }
+  return (<div className="card" style={{ marginTop: 16 }}><h3 style={{ marginTop: 0 }}>E-mail (SMTP) <span className="sub" style={{ fontWeight: 400 }}>· used for “Forgot password” e-mails</span></h3>
+    {c.from_env && <p className="sub">Host is set by server environment variables (SMTP_HOST …); those override these fields.</p>}
+    <div className="grid g4">
+      <div><label className="sub">SMTP host</label><input placeholder="smtp.gmail.com" value={c.host} onChange={set('host')} /></div>
+      <div><label className="sub">Port</label><input type="number" value={c.port} onChange={set('port')} /></div>
+      <div><label className="sub">Security</label><select value={c.security} onChange={set('security')}><option value="starttls">STARTTLS (587)</option><option value="ssl">SSL/TLS (465)</option><option value="none">None (25, testing only)</option></select></div>
+      <div><label className="sub">User name</label><input autoComplete="off" placeholder="you@gmail.com" value={c.user} onChange={set('user')} /></div>
+      <div><label className="sub">Password {c.password_set && <span style={{ color: '#16a34a' }}>(saved)</span>}</label><input type="password" autoComplete="new-password" placeholder={c.password_set ? 'leave empty to keep' : 'App password'} value={pw} onChange={e => setPw(e.target.value)} /></div>
+      <div><label className="sub">From address</label><input placeholder="same as user name" value={c.from_addr} onChange={set('from_addr')} /></div></div>
+    <p className="sub" style={{ margin: '8px 0' }}>Gmail: turn on 2-step verification, create an <b>App password</b> and use it here (not your normal password). Host <code>smtp.gmail.com</code>, port 587, STARTTLS.</p>
+    <div className="row"><button className="btn" onClick={save}>Save e-mail settings</button>
+      <input style={{ maxWidth: 260 }} type="email" placeholder="send a test e-mail to…" value={to} onChange={e => setTo(e.target.value)} />
+      <button className="btn ghost" disabled={busy || !to} onClick={test}>{busy ? 'Sending…' : 'Send test e-mail'}</button><span style={{ color: '#16a34a' }}>{ok}</span></div><Msg e={err} /></div>)
+}
+
 export function SettingsPage() {
   const [s, setS] = useState(null), [cats, setCats] = useState([]), [edit, setEdit] = useState(null), [err, setErr] = useState(''), [ok, setOk] = useState('')
   const [lbl, setLbl] = useState(''), [res, setRes] = useState(null)
@@ -22,6 +45,7 @@ export function SettingsPage() {
   return (<>
     <h1>Settings & Categories</h1><p className="sub">Editable waste rules and detector thresholds. Changes apply immediately, no restart.</p>
     <BrandingCard />
+    <SmtpCard />
     <div className="card"><h3 style={{ marginTop: 0 }}>App settings</h3>
       <div className="grid g4">
         <div><label className="sub">App name</label><input value={s.app_name} onChange={num('app_name')} /></div>
