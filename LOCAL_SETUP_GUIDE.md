@@ -120,8 +120,9 @@ MySQL பயன்படுத்த விரும்பினால்:
 
 ## 4. புதிய Chatbot (Assistant) பயன்படுத்துதல்
 
-1. Login செய்து இடப்பக்க menu-ல் **Assistant** அழுத்துங்கள்.
+1. Login செய்தால் ஒவ்வொரு பக்கத்திலும் வலது கீழ் மூலையில் பச்சை chat bubble தெரியும். அதை அழுத்துங்கள்.
 2. கேள்வி type செய்யுங்கள்: "Is paper biodegradable?", "Banana peel enna?", "How to use Live Camera?"
+3. **பேசிக் கேட்க:** mic button அழுத்தி பேசுங்கள் (EN / த button-ல் ஆங்கிலம் அல்லது தமிழ் தேர்வு). பேசும்போதே எழுத்து தோன்றும். நிறுத்தினால் தானாக அனுப்பப்படும். பதிலைக் கேட்க "Listen" அழுத்துங்கள், அல்லது மேலே உள்ள speaker button-ஐ இயக்குங்கள். (Chrome அல்லது Edge தேவை.)
 3. படத்துடன் கேட்க: 🖼 (படம்) button அழுத்தி photo தேர்வு செய்து Send செய்யுங்கள். எத்தனை items, எது Biodegradable, எது Non-Biodegradable என்று count உடன் காட்டும்.
 4. **Groq key இல்லாமலும் இது வேலை செய்யும்** (மேலே "Basic mode"). Groq key சேர்த்தால் "Smart mode" ஆகி எந்தக் கேள்விக்கும் நன்றாகப் பதில் சொல்லும்.
 
@@ -166,3 +167,26 @@ MySQL பயன்படுத்த விரும்பினால்:
 1. முழு project folder-ஐ copy செய்யுங்கள் (`models/` உட்பட). **`.venv` மற்றும் `node_modules`-ஐ copy செய்யாதீர்கள்.**
 2. அந்தக் கணினியில் Python மற்றும் Node install செய்து, `run.bat` double-click செய்யுங்கள்.
 3. விற்கும்போது `.env`, API keys, passwords-ஐ folder-ல் இருந்து நீக்கிவிடுங்கள்.
+
+---
+
+## 8. Friend-க்கு source கொடுக்கும்போது (கொடுப்பவருக்கு)
+
+1. Project folder-ஐ copy செய்து **ZIP** ஆக்குங்கள். அதற்கு முன் இவற்றை **நீக்குங்கள்**:
+   - `.venv` folder (பெரியது, அவர் கணினியில் வேலை செய்யாது)
+   - `frontend\node_modules` folder
+   - `.env` கோப்பு (உங்கள் database password, JWT secret இருக்கும்)
+   - `data` folder (உங்கள் test data, `restart_server.ps1`-ல் tokens உள்ளன)
+   - `.git` folder (விரும்பினால்)
+2. **`models` folder-ஐ கட்டாயம் சேர்க்கவும்**. அதில் AI model (`waste_cls.pt`) உள்ளது. GitHub-ல் இது இல்லை, அதனால் GitHub-லிருந்து download செய்தால் detection சரியாக வேலை செய்யாது.
+3. ZIP-ஐ Google Drive / WhatsApp வழியாகக் கொடுங்கள்.
+
+## 9. Friend செய்ய வேண்டியது (ஐந்தே படிகள்)
+
+1. ZIP-ஐ Extract செய்யுங்கள் (எ.கா. `D:\waste-ai`).
+2. **Python 3.10–3.12** (install செய்யும்போது *Add python.exe to PATH* tick) மற்றும் **Node.js LTS** install செய்யுங்கள். cmd-ல் `python --version`, `node --version` சரிபாருங்கள்.
+3. Folder-ல் **`run.bat`** double-click செய்யுங்கள். முதல்முறை 10–20 நிமிடம் ஆகும் (internet வேண்டும்). கருப்பு window-ஐ மூடாதீர்கள்.
+4. Browser தானாகத் திறக்கும் (**http://localhost:8000**). இல்லையென்றால் கைமுறையாகத் திறங்கள்.
+5. Login: `admin@waste.ai` / `Admin@123`, பிறகு My Account-ல் password மாற்றுங்கள்.
+
+Database தனியாக install செய்ய வேண்டாம், SQLite தானாக உருவாகும். Chatbot-க்கு Groq key விருப்பம் (பகுதி 4).

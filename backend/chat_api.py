@@ -151,8 +151,24 @@ def _mat_info(material):
     return rec, haz
 
 
+TA = {"காகிதம்": "paper", "பேப்பர்": "paper", "புத்தகம்": "book", "அட்டை": "cardboard", "பிளாஸ்டிக்": "plastic", "பாட்டில்": "bottle", "கண்ணாடி": "glass",
+      "உலோகம்": "metal", "இரும்பு": "iron", "அலுமினியம்": "aluminium", "டின்": "tin", "வாழைப்பழ": "banana", "வாழைப்பழம்": "banana", "ஆப்பிள்": "apple", "காய்கறி": "vegetable",
+      "பழம்": "fruit", "உணவு": "food", "இலை": "leaf", "முட்டை": "egg shell", "தேங்காய்": "coconut", "துணி": "clothes", "பேட்டரி": "battery", "மொபைல்": "phone",
+      "போன்": "phone", "கைப்பை": "handbag", "கப்": "cup", "ரப்பர்": "rubber", "டயர்": "tyre", "தெர்மகோல்": "thermocol", "மரம்": "wood", "புல்": "grass", "பூ": "flower", "இறைச்சி": "meat", "மீன்": "fish"}
+TA_GROUP = {"Biodegradable": "மக்கும் குப்பை (Biodegradable)", "Non-Biodegradable (Dry)": "மக்காத குப்பை (Non-Biodegradable, Dry)"}
+TA_TIP = {"organic": "பச்சைத் தொட்டியில் போடுங்கள் அல்லது உரமாக்குங்கள்.", "plastic": "கழுவி, உலர் குப்பை (பிளாஸ்டிக் மறுசுழற்சி) தொட்டியில் போடுங்கள்.", "metal": "உலர் குப்பை / உலோக மறுசுழற்சி தொட்டியில் போடுங்கள்.",
+          "paper": "உலர்வாக வைத்து, காகித மறுசுழற்சிக்குக் கொடுங்கள்.", "glass": "கவனமாகக் கையாண்டு, கண்ணாடி மறுசுழற்சிக்குக் கொடுங்கள்.", "e-waste": "மின்னணுக் கழிவு சேகரிப்பு மையத்தில் கொடுங்கள்.", "other": "பொது உலர் குப்பைத் தொட்டியில் போடுங்கள்."}
+
+
 def local_answer(q):
     ql = q.lower()
+    tamil = bool(re.search(r"[\u0B80-\u0BFF]", q))
+    if tamil:
+        rest, found = q.replace("குப்பை", " ").replace("குப்பைகள்", " "), []
+        for k in sorted(TA, key=len, reverse=True):  # longest first, and remove what matched so short words do not match inside longer ones
+            if k in rest:
+                found.append(TA[k]); rest = rest.replace(k, " ")
+        ql += " " + " ".join(found)
     # app help first
     helps = [(("forgot", "reset password", "password"), "Use **My Account** to change your password or e-mail. On the login page choose **Forgot password** to get a reset link by e-mail (the admin must set up SMTP in Settings first)."),
              (("live", "webcam", "camera"), "**Live Camera** shows boxes live from your webcam. Nothing is saved until you press **Save these results**. **Camera Links** is for CCTV/IP cameras."),
@@ -181,6 +197,14 @@ def local_answer(q):
                 seen.add(cand); hits.append((cand, r["group"], r["material"], r["tip"])); break
     if best:
         return best
+    if hits and tamil:
+        lines, done = [], set()
+        for w, g, m, tip in hits:
+            if (g, m) in done or len(lines) >= 4:
+                continue
+            done.add((g, m))
+            lines.append(f"**{w.title()}** என்பது **{TA_GROUP.get(g, g)}**. பொருள்: {m}. {TA_TIP.get(m, tip)}")
+        return "\n\n".join(lines)
     if hits:
         lines, done = [], set()
         for w, g, m, tip in hits:
@@ -192,6 +216,8 @@ def local_answer(q):
             rec, haz = _mat_info(m)
             lines.append(f"**{w.title()}** is **{g}**. Material: {m}. {'Recyclable. ' if rec else ''}{'Hazardous, handle with care. ' if haz else ''}{tip}")
         return "\n\n".join(lines)
+    if tamil:
+        return "எந்தக் கழிவு மக்கும், எது மக்காது, எப்படி அகற்றுவது என்று நான் சொல்வேன். எ.கா: **பிளாஸ்டிக் பாட்டில் மக்குமா?** படத்தையும் அனுப்பலாம், எண்ணிக்கையுடன் பிரித்துச் சொல்வேன். (முழு தமிழ் பதில்களுக்கு நிர்வாகி Groq key சேர்க்கலாம்.)"
     return ("I can tell you whether a waste item is **Biodegradable** or **Non-Biodegradable (Dry)** and how to dispose of it. Try: *is a banana peel biodegradable?* or *how do I recycle plastic?* "
             "You can also upload a photo and I will count the items. For smarter, free-form answers the admin can connect Groq in Settings.")
 

@@ -6,7 +6,7 @@ import { DatasetsPage } from './pages/datasets.jsx'
 import { TrainingPage } from './pages/training.jsx'
 import { ModelsPage } from './pages/models.jsx'
 import { TrackingPage } from './pages/tracking.jsx'
-import { ChatPage } from './pages/chat.jsx'
+import { ChatWidget } from './pages/chat.jsx'
 import { HistoryPage } from './pages/history.jsx'
 import { AuditPage } from './pages/admin.jsx'
 import { ImagePage, Webcam } from './pages/scan.jsx'
@@ -170,7 +170,7 @@ function Users({ me }) {
 }
 
 const PAGES = [['Dashboard', Dashboard, 'dashboard.view'], ['Image', ImagePage, 'detect.use'], ['Video', VideoPage, 'detect.use'],
-  ['Live Camera', Webcam, 'detect.use'], ['Assistant', ChatPage, 'dashboard.view'], ['Camera Links', Cameras, 'camera.view'], ['Users & Roles', Users, 'users.manage'],
+  ['Live Camera', Webcam, 'detect.use'], ['Camera Links', Cameras, 'camera.view'], ['Users & Roles', Users, 'users.manage'],
   ['Settings & Categories', SettingsPage, 'settings.manage'], ['Datasets', DatasetsPage, 'dataset.manage'],
   ['Training', TrainingPage, 'training.manage'], ['Models', ModelsPage, 'models.manage'],
   ['Tracking', TrackingPage, 'tracking.use'], ['History & Reports', HistoryPage, 'history.view'],
@@ -193,5 +193,5 @@ export default function App() {
       <div className="modal-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v10" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" /></svg></div><h3>Sign out?</h3><p className="sub">You will need to sign in again to continue as <b>{me.name}</b>.</p>
       <div className="row" style={{ justifyContent: 'center' }}><button className="btn ghost" autoFocus onClick={() => setAsk(false)}>Stay signed in</button>
         <button className="btn red" onClick={() => { sessionStorage.removeItem('token'); setAsk(false); setMe(null) }}>Sign out</button></div></div></div>}
-    <main>{Page ? <Page me={me} /> : <p>No access.</p>}</main></div>)
+    <main>{Page ? <Page me={me} /> : <p>No access.</p>}</main><ChatWidget /></div>)
 }
