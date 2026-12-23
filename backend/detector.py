@@ -64,10 +64,27 @@ class WasteDetector:
                 "classifier": "waste_cls.pt (Kaggle-trained)" if self.has_cls else "none (run training/train.py)",
                 "loaded": self.loaded, "conf": self.conf}
 
+    @staticmethod
+    def fix_paper(name, crop):
+        """The classifier often calls plain white / printed paper 'cardboard'. Real cardboard is brown (saturated);
+        a crop that is mostly bright and colourless is paper."""
+        if name != "cardboard" or crop is None or crop.size == 0:
+            return name
+        try:
+            small = cv2.resize(crop, (48, 48), interpolation=cv2.INTER_AREA)
+            hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
+            white = ((hsv[..., 1] < 45) & (hsv[..., 2] > 150)).mean()
+            brown = ((hsv[..., 0] >= 5) & (hsv[..., 0] <= 25) & (hsv[..., 1] > 70) & (hsv[..., 2] > 60)).mean()
+            if white > 0.45 and brown < 0.35:
+                return "paper"
+        except Exception:
+            pass
+        return name
+
     def _classify_crop(self, crop):
         r = self.cls.predict(crop, verbose=False)[0]
         i = int(r.probs.top1)
-        return r.names[i], float(r.probs.top1conf)
+        return self.fix_paper(r.names[i], crop), float(r.probs.top1conf)
 
     # ---- region scan: finds waste that the COCO detector has no box for ----
     SCAN = {"image": dict(scales=(0.5, 0.34, 0.25), stride=0.6, cap=80),
@@ -123,11 +140,12 @@ class WasteDetector:
         cands = []
         crops = [frame[y1:y2, x1:x2] for (x1, y1, x2, y2) in wins]
         for i in range(0, len(crops), 32):
-            for box, r in zip(wins[i:i + 32], self.cls.predict(crops[i:i + 32], verbose=False)):
+            for box, crop, r in zip(wins[i:i + 32], crops[i:i + 32], self.cls.predict(crops[i:i + 32], verbose=False)):
                 conf = float(r.probs.top1conf)
-                cm = map_label(r.names[int(r.probs.top1)])
+                nm = self.fix_paper(r.names[int(r.probs.top1)], crop)
+                cm = map_label(nm)
                 if cm and conf >= self.TILE_CONF:
-                    cands.append({"label": r.names[int(r.probs.top1)], "confidence": round(conf, 3), **cm, "box": list(box)})
+                    cands.append({"label": nm, "confidence": round(conf, 3), **cm, "box": list(box)})
         cands.sort(key=lambda d: -d["confidence"])
         # support: a real object is seen by several overlapping windows with the same label; a lone window must be very sure
         def support(c):
